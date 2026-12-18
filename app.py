@@ -1,0 +1,206 @@
+
+import streamlit as st
+import numpy as np
+import pandas as pd
+import joblib
+from pathlib import Path
+
+# --------------------------------
+# 1. Page Configuration
+# --------------------------------
+
+st.set_page_config(
+    page_title="Diabetes Prediction System",
+    page_icon="🩺",
+    layout="wide"
+)
+
+# --------------------------------
+# 2. Application Heading
+# --------------------------------
+
+st.title("🩺 Diabetes Prediction System")
+
+st.write(
+    "A machine learning application for diabetes "
+    "classification using Random Forest. "
+    "This application was created as part of the "
+    "Introduction to Biomedical Informatics course "
+    "at the School of Computing, Amrita Vishwa "
+    "Vidyapeetham, Amritapuri Campus. "
+    "This application is intended for educational "
+    "purposes only and should not be used for "
+    "medical diagnosis or treatment."
+)
+
+st.info(
+    "Enter the required health attributes "
+    "to generate a prediction."
+)
+
+# --------------------------------
+# 3. Load Trained Model
+# --------------------------------
+
+@st.cache_resource
+def load_models():
+    model_path = Path(__file__).resolve().parent / "random_forest_model.pkl"
+    return joblib.load(model_path)
+
+try:
+    random_forest_model = load_models()
+    model = random_forest_model
+
+except Exception as e:
+    st.error(f"Unable to load the Random Forest model: {e}")
+    st.stop()
+
+# --------------------------------
+# 4. User Input Section
+# --------------------------------
+
+st.subheader("Enter Health Attributes")
+
+col1, col2 = st.columns(2)
+
+with col1:
+
+    pregnancies = st.number_input(
+        "Pregnancies",
+        min_value=0,
+        value=1,
+        step=1
+    )
+
+    glucose = st.number_input(
+        "Glucose",
+        min_value=0.0,
+        value=120.0
+    )
+
+    blood_pressure = st.number_input(
+        "Blood Pressure",
+        min_value=0.0,
+        value=70.0
+    )
+
+    skin_thickness = st.number_input(
+        "Skin Thickness",
+        min_value=0.0,
+        value=20.0
+    )
+
+with col2:
+
+    insulin = st.number_input(
+        "Insulin",
+        min_value=0.0,
+        value=79.0
+    )
+
+    bmi = st.number_input(
+        "BMI",
+        min_value=0.0,
+        value=25.0
+    )
+
+    diabetes_pedigree = st.number_input(
+        "Diabetes Pedigree Function",
+        min_value=0.0,
+        value=0.5
+    )
+
+    age = st.number_input(
+        "Age",
+        min_value=1,
+        value=30,
+        step=1
+    )
+
+# --------------------------------
+# 5. Prediction
+# --------------------------------
+
+if st.button("Predict Diabetes", type="primary"):
+
+    input_data = pd.DataFrame(
+        [[
+            pregnancies,
+            glucose,
+            blood_pressure,
+            skin_thickness,
+            insulin,
+            bmi,
+            diabetes_pedigree,
+            age
+        ]],
+        columns=[
+            "Pregnancies",
+            "Glucose",
+            "BloodPressure",
+            "SkinThickness",
+            "Insulin",
+            "BMI",
+            "DiabetesPedigreeFunction",
+            "Age"
+        ]
+    )
+
+    try:
+
+        prediction = model.predict(input_data)[0]
+
+        st.divider()
+        st.subheader("Prediction Result")
+
+        if prediction == 1:
+            st.error("Prediction: Diabetes")
+            st.write("The model predicts class 1 (diabetes).")
+
+        else:
+            st.success("Prediction: No Diabetes")
+            st.write("The model predicts class 0 (no diabetes).")
+
+        if hasattr(model, "predict_proba"):
+
+            probabilities = model.predict_proba(input_data)[0]
+
+            st.write("### Prediction Probabilities")
+
+            class_labels = [
+                "Diabetes" if c == 1 else "No Diabetes"
+                for c in model.classes_
+            ]
+
+            probability_df = pd.DataFrame({
+                "Class": class_labels,
+                "Probability (%)": probabilities * 100
+            })
+
+            st.dataframe(
+                probability_df,
+                hide_index=True,
+                width="stretch"
+            )
+
+            if 1 in model.classes_:
+                index = list(model.classes_).index(1)
+
+                st.write(
+                    f"Model-estimated probability of diabetes: "
+                    f"**{probabilities[index] * 100:.2f}%**"
+                )
+
+    except Exception as e:
+        st.error(f"Prediction failed: {e}")
+
+# --------------------------------
+# 6. Footer
+# --------------------------------
+
+st.divider()
+
+st.caption(
+    "Educational machine learning demonstration. "
+    "This application is not a medical diagnostic tool."
+)
